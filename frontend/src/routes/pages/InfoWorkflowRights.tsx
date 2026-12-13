@@ -24,6 +24,11 @@ import {
   useNavigate,
 } from 'react-router-dom';
 import { InfoFormActionsSkeleton, InfoFormHeaderSkeleton } from '~/features';
+import {
+  DiffusionPerimeterPanel,
+  useDiffusionPerimeter,
+  usePerimeterShareMutation,
+} from '~/features/diffusion-perimeter';
 import { InfoFormHeader } from '~/features/info-form/components/InfoFormHeader';
 import { isInfoDetailsValid } from '~/features/info-form/utils/utils';
 import { useI18n } from '~/hooks/useI18n';
@@ -102,17 +107,33 @@ export function InfoWorkflowRights() {
   // Share Modal State
   const { data: infoShares } = useInfoShares(infoId);
 
+  const shareUrls = useMemo(
+    () => ({
+      getResourceRights: `${baseUrlAPI}/infos/${String(infoId)}/shares`,
+      saveResourceRights: `${baseUrlAPI}/infos/${String(infoId)}/shares`,
+      getShareMapping: `${baseUrlAPI}/rights/sharing`,
+    }),
+    [infoId],
+  );
+
+  // Périmètre de diffusion (administrateurs de plusieurs établissements) : les
+  // groupes retenus sont ajoutés en lecture au partage enregistré ci-dessous.
+  const perimeter = useDiffusionPerimeter(infoId);
+  const perimeterShare = usePerimeterShareMutation(perimeter, shareUrls, () => {
+    // Partage refusé ou incomplet : on reste sur l'étape, publication annulée.
+    isPublishing.current = false;
+    setIsSaving(false);
+  });
+  const hasPerimeterChanges = perimeter.groupsToShare.length > 0;
+  const hasChanges = isDirty || hasPerimeterChanges;
+
   const shareOptions = useMemo<ShareOptions>(() => {
     return {
       resourceCreatorId: infoShares?.owner || '',
       resourceCreatorDisplayName: info?.owner.displayName, // can be undefined, it's OK
       resourceId: String(infoId),
       resourceRights: infoShares?.rights || [],
-      shareUrls: {
-        getResourceRights: `${baseUrlAPI}/infos/${String(infoId)}/shares`,
-        saveResourceRights: `${baseUrlAPI}/infos/${String(infoId)}/shares`,
-        getShareMapping: `${baseUrlAPI}/rights/sharing`,
-      },
+      shareUrls,
       filteredActions: ['read', 'comment'] as ShareRightActionDisplayName[],
       defaultActions: [
         {
@@ -121,7 +142,7 @@ export function InfoWorkflowRights() {
         },
       ],
     };
-  }, [infoShares, infoId]);
+  }, [infoShares, infoId, shareUrls]);
 
   const canPublish = getThreadUserRights(
     info?.thread,
@@ -158,7 +179,7 @@ export function InfoWorkflowRights() {
     if (!info) return;
 
     isPublishing.current = true;
-    if (isDirty) {
+    if (hasChanges) {
       // Save shares, then publish in onSuccess callback
       shareInfoRef.current?.handleShare(false);
     } else {
@@ -198,8 +219,15 @@ export function InfoWorkflowRights() {
           {t('actualites.info.createForm.rights.infoMessage')}
         </div>
       </Alert>
+      {perimeter.enabled && (
+        <DiffusionPerimeterPanel
+          perimeter={perimeter}
+          disabled={isSaving || isPublishing.current}
+        />
+      )}
       <ShareResources
         ref={shareInfoRef}
+        shareResource={perimeter.enabled ? perimeterShare : undefined}
         onSuccess={handleShareInfoSubmitSuccess}
         onChange={handleShareInfoChange}
         onSubmit={handleShareInfoSubmit}
@@ -229,7 +257,7 @@ export function InfoWorkflowRights() {
             type="submit"
             leftIcon={<IconSave />}
             onClick={handleInfoSharesSave}
-            disabled={!isDirty || isSaving || isPublishing.current}
+            disabled={!hasChanges || isSaving || isPublishing.current}
             isLoading={isSaving}
             data-testid="actualites.info.form.saveDraftButton"
           >
