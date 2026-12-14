@@ -44,7 +44,11 @@ export function useDiffusionPerimeter(infoId: number) {
     enabled,
     staleTime: 5 * 60 * 1000,
   });
-  const structures = useMemo(() => query.data ?? [], [query.data]);
+  const structures = useMemo(() => query.data?.structures ?? [], [query.data]);
+  const unreadableStructures = useMemo(
+    () => query.data?.unreadable ?? [],
+    [query.data],
+  );
 
   const [selectedStructureIds, setSelectedStructureIds] = useState<string[]>(
     [],
@@ -69,6 +73,8 @@ export function useDiffusionPerimeter(infoId: number) {
     isLoading: query.isLoading,
     isError: query.isError,
     structures,
+    /** Établissements du périmètre dont les groupes n'ont pu être lus. */
+    unreadableStructures,
     selectedStructureIds,
     selectedProfiles,
     toggleStructure: (id: string) => {

@@ -203,6 +203,7 @@
   "actualites.diffusion.noGroup": "no such group in this school",
   "actualites.diffusion.dropped": "The sharing did not keep these groups, which your communication rules do not let you reach. The news item has not been published: untick them or have communication opened, then try again.",
   "actualites.diffusion.error.load": "The schools in your scope could not be loaded. You can still share the news item group by group below.",
+  "actualites.diffusion.unreadable": "These schools in your scope could not be loaded: their groups are not accessible to you at the moment (administration rights, or two-factor authentication to validate). Log in again; if the problem persists, contact the ENT administrator.",
   "actualites.diffusion.error.notApplied": "Part of the distribution scope was not shared: see the details in the \"Distribution scope\" panel.",
   "group.AdminLocal": "Local administrators of {0}.",
   "group.Direction": "Principals of {0}.",

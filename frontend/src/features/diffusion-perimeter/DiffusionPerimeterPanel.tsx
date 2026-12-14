@@ -19,6 +19,7 @@ export function DiffusionPerimeterPanel({
   const { t } = useI18n();
   const {
     structures,
+    unreadableStructures,
     isLoading,
     isError,
     selectedStructureIds,
@@ -69,6 +70,20 @@ export function DiffusionPerimeterPanel({
       )}
       {isError && (
         <Alert type="danger">{t('actualites.diffusion.error.load')}</Alert>
+      )}
+
+      {!isLoading && !isError && unreadableStructures.length > 0 && (
+        // L'Alert du socle ne transmet pas data-testid : on le porte sur un conteneur.
+        <div className="mb-16" data-testid="diffusion-perimeter-unreadable">
+          <Alert type="warning">
+            <p className="mb-8">{t('actualites.diffusion.unreadable')}</p>
+            <ul className="mb-0">
+              {unreadableStructures.map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ul>
+          </Alert>
+        </div>
       )}
 
       {!isLoading && !isError && (

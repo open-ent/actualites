@@ -44,15 +44,24 @@ interface VisibleGroups {
   groups?: { visibles?: Array<{ id: string }> };
 }
 
+/** Contenu du panneau : établissements proposés, et ceux qui n'ont pu être lus. */
+export interface LoadedPerimeter {
+  structures: PerimeterStructure[];
+  /** Établissements du périmètre dont les groupes sont illisibles (nom, ou identifiant à défaut). */
+  unreadable: string[];
+}
+
 /**
  * Établissements du périmètre avec leurs groupes de profil et la visibilité de
  * chacun. Un établissement dont les groupes sont illisibles (pas administrateur
- * local, MFA requise…) est écarté plutôt que de faire échouer tout le panneau.
+ * local, double authentification requise…) ne fait pas échouer tout le panneau :
+ * il est rendu dans `unreadable`, pour que le panneau le signale au lieu de le
+ * taire.
  */
 export async function loadPerimeter(
   structureIds: string[],
   infoId: number,
-): Promise<PerimeterStructure[]> {
+): Promise<LoadedPerimeter> {
   const [adminStructures, visible] = await Promise.all([
     getJson<AdminStructure[]>('/directory/structure/admin/list').catch(
       () => [] as AdminStructure[],
@@ -60,6 +69,7 @@ export async function loadPerimeter(
     getJson<VisibleGroups>(`${baseUrlAPI}/infos/${infoId}/shares`),
   ]);
   const visibleIds = new Set((visible.groups?.visibles ?? []).map((g) => g.id));
+  const unreadable: string[] = [];
 
   const structures = await Promise.all(
     structureIds.map(async (structureId) => {
@@ -88,14 +98,21 @@ export async function loadPerimeter(
         };
         return structure;
       } catch {
+        unreadable.push(
+          adminStructures.find((s) => s.id === structureId)?.name ??
+            structureId,
+        );
         return null;
       }
     }),
   );
 
-  return structures
-    .filter((s): s is PerimeterStructure => s !== null)
-    .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  return {
+    structures: structures
+      .filter((s): s is PerimeterStructure => s !== null)
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr')),
+    unreadable: unreadable.sort((a, b) => a.localeCompare(b, 'fr')),
+  };
 }
 
 /** Groupes enregistrés sur l'actualité (`checked`), relus après le partage. */
